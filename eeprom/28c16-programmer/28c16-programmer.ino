@@ -4,7 +4,7 @@
  *
  * Hardware/pinout and address/OE shift-register output format match the
  * original Beneater EEPROM programmer. Operation order is:
- *   erase -> program -> verify -> dump
+ *   erase -> program -> verify -> dumps
  * The current payload is a built-in seven-segment lookup table.
  *
  * Implementation changes from the original:
@@ -76,7 +76,13 @@ static inline void shift8(byte v)
         PORTD &= ~CLK_BIT;      \
     }
     BIT(0x80)
-    BIT(0x40) BIT(0x20) BIT(0x10) BIT(0x08) BIT(0x04) BIT(0x02) BIT(0x01)
+    BIT(0x40)
+    BIT(0x20)
+    BIT(0x10)
+    BIT(0x08)
+    BIT(0x04)
+    BIT(0x02)
+    BIT(0x01)
 #undef BIT
 }
 
