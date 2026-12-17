@@ -3,9 +3,8 @@
 Send a .bin file over serial to a 28C16 EEPROM programmer (Arduino) and write it.
 
 Usage examples:
-  python eeprom_write.py COM3 firmware.bin
-  python eeprom_write.py /dev/ttyUSB0 firmware.bin --erase
-  python eeprom_write.py COM3 firmware.bin --offset 0x100
+  python eeprom-write.py COM3 boot.bin
+  python eeprom-write.py COM3 program.bin --offset 0x100 --pad-to 0x800
 
 Requires: pip install pyserial
 Note: Close the Serial Monitor first if it is holding the same port.
@@ -80,6 +79,8 @@ def main():
     ap.add_argument("-b", "--baud", type=int, default=115200)
     ap.add_argument("-o", "--offset", type=lambda s: int(s, 0), default=0,
                     help="Start address in EEPROM (default: 0, supports 0x prefix)")
+    ap.add_argument("--pad-to", type=lambda s: int(s, 0),
+                    help="Pad with 0xFF through this EEPROM end address (exclusive)")
     ap.add_argument("--erase", action="store_true",
                     help="Erase entire chip to 0xFF before writing")
     args = ap.parse_args()
@@ -88,6 +89,12 @@ def main():
         data = f.read()
     if not data:
         die("File is empty")
+    if args.pad_to is not None:
+        if args.pad_to <= args.offset:
+            die("--pad-to must be greater than --offset")
+        if len(data) > args.pad_to - args.offset:
+            die("File is larger than the padded EEPROM region")
+        data += b"\xFF" * (args.pad_to - args.offset - len(data))
 
     try:
         ser = serial.Serial(args.port, args.baud, timeout=2)

@@ -48,11 +48,18 @@ The current decode equations use active-low Z80 and memory control signals:
 
 ## Boot and run-from-SRAM plan
 
-The intended boot flow is:
+The boot flow is:
 
 1. Z80 reset begins execution from EEPROM address `0000h`.
 2. Boot code initializes `SP` to an SRAM address.
-3. Boot code copies a program image from EEPROM into SRAM starting at `8000h`.
-4. Boot code jumps to the SRAM entry point (for example, `8000h`).
+3. Boot code copies all EEPROM offsets `0100h–07FFh` (1.75 KiB) into SRAM addresses `8000h–86FFh`.
+4. Boot code jumps to `8000h`.
 
-The copied program must be assembled for its SRAM run address, so absolute references and jump targets match the `8000h`-based location. The EEPROM image is limited to 2 KiB total, including boot code and copied program image. The board currently has no defined UART or other general-purpose I/O peripheral, so output/input facilities remain future work.
+Write the boot image at EEPROM offset `0000h`. Assemble each program for its SRAM run address with `org 8000h`, then write its `.bin` at EEPROM offset `0100h`:
+
+```powershell
+python eeprom/eeprom-write.py COM3 z80firmware/boot.bin
+python eeprom/eeprom-write.py COM3 program.bin --offset 0x100 --pad-to 0x800
+```
+
+The program binary must fit in `0700h` bytes. `--pad-to 0x800` fills the unused program area with `0xFF`, so old bytes from a longer program cannot remain and run; it leaves the boot code intact. Do not use `--erase` when updating only a program, because it erases the boot code too. The board currently has no defined UART or other general-purpose I/O peripheral, so output/input facilities remain future work.

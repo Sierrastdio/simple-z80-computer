@@ -20,16 +20,16 @@
 #include <Arduino.h>
 
 /* ===== 핀 배치 (변경 없음) ===== */
-#define SHIFT_DATA 2  // PD2
-#define SHIFT_CLK 3   // PD3
+#define SHIFT_DATA  2 // PD2
+#define SHIFT_CLK   3 // PD3
 #define SHIFT_LATCH 4 // PD4
-#define WE 5          // PORTB bit5 = D13
+#define WE          5 // PORTB bit5 = D13
 // 데이터 D0~D7 = D5~D12 : bit0~2 -> PD5~PD7, bit3~7 -> PB0~PB4
 
-#define DATA_BIT _BV(SHIFT_DATA)
-#define CLK_BIT _BV(SHIFT_CLK)
-#define LATCH_BIT _BV(SHIFT_LATCH)
-#define WE_BIT _BV(WE)
+#define DATA_BIT  (1 << SHIFT_DATA)
+#define CLK_BIT   (1 << SHIFT_CLK)
+#define LATCH_BIT (1 << SHIFT_LATCH)
+#define WE_BIT    (1 << WE)
 
 #define SIZE 2048 // 28C16
 #define PAGE 16   // 데이터시트 확인 후 32로 올려도 됨 (클수록 빠름)
@@ -98,7 +98,9 @@ static inline void setAddress(uint16_t a, bool oe)
 byte readEEPROM(uint16_t a)
 {
     if (outMode)
+    {
         busInput();
+    }
     setAddress(a, true);
     NOP();
     NOP();
@@ -120,7 +122,9 @@ static bool writePage(uint16_t a, const byte *buf, byte n)
         NOP();
         PORTB |= WE_BIT; // tWP >= 100ns
         if (++i == n)
+        {
             break;
+        }
         setAddress(a + i, false);
     }
 
@@ -130,7 +134,9 @@ static bool writePage(uint16_t a, const byte *buf, byte n)
     while ((readBus() ^ buf[n - 1]) & 0x80)
     {
         if (micros() - t > 20000UL)
+        {
             return false;
+        }
     }
     return true;
 }
@@ -139,12 +145,16 @@ static bool writePage(uint16_t a, const byte *buf, byte n)
 bool writeBytes(uint16_t a, const byte *src, uint16_t len)
 {
     if ((uint32_t)a + len > SIZE)
+    {
         return false;
+    }
     while (len)
     {
         byte n = PAGE - (a & (PAGE - 1));
         if (n > len)
+        {
             n = len;
+        }
 
         bool diff = false;
         for (byte i = 0; i < n; i++)
@@ -156,7 +166,9 @@ bool writeBytes(uint16_t a, const byte *src, uint16_t len)
             }
         }
         if (diff && !writePage(a, src, n))
+        {
             return false;
+        }
 
         a += n;
         src += n;
@@ -168,8 +180,12 @@ bool writeBytes(uint16_t a, const byte *src, uint16_t len)
 bool verifyBytes(uint16_t a, const byte *src, uint16_t len)
 {
     for (uint16_t i = 0; i < len; i++)
+    {
         if (readEEPROM(a + i) != src[i])
+        {
             return false;
+        }
+    }
     return true;
 }
 
@@ -185,7 +201,9 @@ void eraseAll()
             return;
         }
         if ((a & 0xFF) == 0)
+        {
             Serial.print('.');
+        }
     }
 }
 
@@ -195,12 +213,14 @@ void printContents(uint16_t len)
     {
         byte d[16];
         for (byte o = 0; o < 16; o++)
+        {
             d[o] = readEEPROM(base + o);
+        }
         char buf[80];
         snprintf(buf, sizeof(buf),
-                 "%03x:  %02x %02x %02x %02x %02x %02x %02x %02x   %02x %02x %02x %02x %02x %02x %02x %02x",
-                 base, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
-                 d[8], d[9], d[10], d[11], d[12], d[13], d[14], d[15]);
+            "%03x:  %02x %02x %02x %02x %02x %02x %02x %02x   %02x %02x %02x %02x %02x %02x %02x %02x",
+            base, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
+            d[8], d[9], d[10], d[11], d[12], d[13], d[14], d[15]);
         Serial.println(buf);
     }
 }
@@ -226,7 +246,9 @@ static void drainInput()
 {
     delay(30); // 남은 패킷이 도착할 시간을 주고 버려 동기를 맞춤
     while (Serial.available())
+    {
         Serial.read();
+    }
 }
 
 static void cmdInfo()
@@ -266,7 +288,9 @@ static void cmdWrite()
 
     byte sum = hdr[0] + hdr[1] + hdr[2];
     for (byte i = 0; i < len; i++)
+    {
         sum += rxBuf[i];
+    }
     if (sum != rxBuf[len])
     {
         Serial.write('C');
@@ -322,22 +346,24 @@ void setup()
 void loop()
 {
     if (!Serial.available())
+    {
         return;
+    }
     switch (Serial.read())
     {
-    case 'I':
-        cmdInfo();
-        break;
-    case 'W':
-        cmdWrite();
-        break;
-    case 'E':
-        cmdErase();
-        break;
-    case 'P':
-        printContents(256);
-        break;
-    default:
-        break; // \r, \n 등은 무시
+        case 'I':
+            cmdInfo();
+            break;
+        case 'W':
+            cmdWrite();
+            break;
+        case 'E':
+            cmdErase();
+            break;
+        case 'P':
+            printContents(256);
+            break;
+        default:
+            break; // \r, \n 등은 무시
     }
 }
